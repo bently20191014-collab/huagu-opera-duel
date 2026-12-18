@@ -1,14 +1,127 @@
 const cv=document.getElementById('c'),x=cv.getContext('2d');
-let AC;function beep(f,d=.15,t='sine',v=.15){try{AC=AC||new AudioContext();let o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
-function drum(){beep(90,.25,'sine',.4);beep(180,.1,'triangle',.2)}
-function gong(big){[196,294,392,523].forEach((f,i)=>setTimeout(()=>beep(f,big?1.1:.6,'triangle',.22-i*.04),i*30))}
-function drumPattern(){[0,140,280,420].forEach((t,i)=>setTimeout(()=>{drum();if(i%2)beep(1200,.08,'square',.06)},t))} // 锣鼓经: 咚咚锵
-function ariaMelody(){[523,587,659,784,659,587].forEach((f,i)=>setTimeout(()=>beep(f,.32,'sine',.14),i*150))} // 五声音阶唱腔
-function erhuSlide(){try{AC=AC||new AudioContext();let o=AC.createOscillator(),g=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(440,AC.currentTime);o.frequency.exponentialRampToValueAtTime(660,AC.currentTime+.5);g.gain.setValueAtTime(.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.6);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.6)}catch(e){}}
+// ===== 戏曲乐队: WebAudio 合成板鼓/花鼓/锣/钹/二胡/唢呐/笛子 + 五声音阶花鼓调 BGM (M 静音) =====
+let AC,masterBus,musicBus,sfxBus,noiseBuf,bgmTimer=null,bgmStep=0,bgmNext=0,bgmLoop=0,muted=false;
+function audio(){try{if(!AC){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;AC=new Ctx();
+ const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=18;comp.ratio.value=6;comp.connect(AC.destination);
+ masterBus=AC.createGain();masterBus.gain.value=muted?0:.9;masterBus.connect(comp);
+ musicBus=AC.createGain();musicBus.gain.value=.52;musicBus.connect(masterBus);
+ sfxBus=AC.createGain();sfxBus.gain.value=.9;sfxBus.connect(masterBus);
+ noiseBuf=AC.createBuffer(1,AC.sampleRate*1.2,AC.sampleRate);let d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ if(AC.state==='suspended')AC.resume().catch(()=>{});return AC}catch(e){return null}}
+function tone(type,f0,f1,t,dur,vol,bus=musicBus){if(!AC)return;let o=AC.createOscillator(),g=AC.createGain();o.type=type;
+ o.frequency.setValueAtTime(Math.max(20,f0),t);if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+Math.min(dur,.18));
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g).connect(bus);o.start(t);o.stop(t+dur+.03);return o}
+function noiseHit(t,dur,vol,type,freq,q=1,bus=musicBus){if(!AC)return;let s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;
+ let f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;let g=AC.createGain();
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ s.connect(f).connect(g).connect(bus);s.start(t);s.stop(t+dur+.03)}
+function beep(f,d=.15,t='sine',v=.15){if(audio())tone(t,f,f,AC.currentTime,d,v,sfxBus)}
+// --- 打击乐 ---
+function banGu(t,vol=.32,bus=musicBus){noiseHit(t,.055,vol*.55,'bandpass',2150,7,bus);tone('triangle',940,540,t,.07,vol*.5,bus);tone('sine',1520,900,t,.035,vol*.16,bus)} // 板鼓:清脆"哒"
+function huaGu(t,vol=.5,bus=musicBus){tone('sine',185,68,t,.28,vol,bus);tone('triangle',320,150,t,.12,vol*.35,bus);noiseHit(t,.09,vol*.22,'lowpass',900,1,bus)} // 花鼓:低沉"咚"
+function gongHit(t,big=false,vol=.3,bus=musicBus){let base=big?82:118;[1,1.48,2,2.66,3.9].forEach((m,i)=>tone('triangle',base*m,base*m*.985,t,big?1.5:.9,vol*(.55-i*.09),bus));
+ noiseHit(t,big?1.1:.6,vol*.28,'bandpass',big?650:950,1.4,bus)} // 锣:泛音列+余韵
+function boHit(t,vol=.16,long=false,bus=musicBus){noiseHit(t,long?.7:.28,vol,'highpass',5200,1,bus);
+ [5230,7110,8930].forEach((f,i)=>tone('square',f,f*.97,t,long?.5:.2,vol*.10/(i+1),bus))} // 钹:金属"锵"
+// --- 旋律乐器 ---
+function melodic(kind,f,t,dur,vol,bus=musicBus,fromF=0){if(!AC)return;
+ let type=kind==='dizi'?'sine':'sawtooth',o=AC.createOscillator(),g=AC.createGain(),flt=AC.createBiquadFilter();
+ o.type=type;o.frequency.setValueAtTime(fromF||f,t);if(fromF)o.frequency.exponentialRampToValueAtTime(f,t+(kind==='erhu'?.11:.06));
+ flt.type=kind==='suona'?'bandpass':'lowpass';flt.frequency.value=kind==='suona'?1450:kind==='erhu'?1750:4200;flt.Q.value=kind==='suona'?1.1:.5;
+ let atk=kind==='erhu'?.075:kind==='suona'?.028:.04;
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+atk);
+ g.gain.setValueAtTime(vol,Math.max(t+atk,t+dur-.07));g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(flt).connect(g).connect(bus);o.start(t);o.stop(t+dur+.03);
+ let h=AC.createOscillator(),hg=AC.createGain();h.type=kind==='suona'?'square':'triangle';h.frequency.value=f*2;
+ hg.gain.setValueAtTime(.0001,t);hg.gain.exponentialRampToValueAtTime(vol*(kind==='suona'?.34:.2),t+atk);hg.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ h.connect(hg).connect(bus);h.start(t);h.stop(t+dur+.03);
+ let vib=AC.createOscillator(),vg=AC.createGain();vib.frequency.value=kind==='suona'?6.2:5.4;vg.gain.value=f*(kind==='suona'?.009:.005);
+ vib.connect(vg).connect(o.frequency);vib.start(t+.07);vib.stop(t+dur+.03);
+ if(kind==='dizi')noiseHit(t,dur,vol*.14,'bandpass',f*2,6,bus); // 笛子气声
+ if(kind==='erhu')noiseHit(t,dur,vol*.05,'highpass',2600,1,bus)} // 二胡弓毛声
+function erhuNote(f,t,dur,vol=.07,bus=musicBus,fromF=0){melodic('erhu',f,t,dur,vol,bus,fromF)}
+function suonaNote(f,t,dur,vol=.045,bus=musicBus){melodic('suona',f,t,dur,vol,bus,f*.93)}
+function diziNote(f,t,dur,vol=.075,bus=musicBus){melodic('dizi',f,t,dur,vol,bus,f*1.02)}
+// --- 五声音阶花鼓调旋律 (D宫: 宫商角徵羽, 原创循环乐句) ---
+const PENT=[0,2,4,7,9];
+function pentFreq(deg,base=293.66){let oct=Math.floor(deg/5),semi=PENT[((deg%5)+5)%5]+oct*12;return base*Math.pow(2,semi/12)}
+const MELODY={};{let s=0;[[4,2],[5,1],[4,1],[3,2],[2,2],[3,1],[4,1],[5,2],[4,1],[3,1],[2,2],[1,2],[2,1],[3,1],[4,3],[3,1],
+ [2,2],[1,2],[0,4],[5,2],[7,1],[5,1],[4,2],[5,2],[4,1],[3,1],[4,2],[2,1],[3,1],[1,2],[2,2],[3,1],[4,1],[5,3],[4,1],[3,2],[2,2],[0,4]]
+ .forEach(([deg,len])=>{MELODY[s]=[deg,len];s+=len})}
+const STEP_DUR=60/140/2; // 140 BPM 八分音符
+function scheduleStep(step,t){let bs=step%8,bar=step>>3,full=state!=='title'&&state!=='win'&&state!=='lose';
+ // 锣鼓经打击乐型: 板鼓领奏、花鼓垫底、锣钹点缀、乐句末加花
+ if(!full){if(bs===0)banGu(t,.16);if(bs===4){banGu(t,.14);huaGu(t,.2)}if(bs===6)boHit(t,.05)}
+ else{
+  if(bs===0){banGu(t,.34);huaGu(t,.42);if(bar%4===0)gongHit(t,false,.16)}
+  if(bs===1)banGu(t,.13);
+  if(bs===2){huaGu(t,.3);banGu(t,.18)}
+  if(bs===3){banGu(t,.24);boHit(t,.09)}
+  if(bs===4){banGu(t,.32);huaGu(t,.4)}
+  if(bs===5)banGu(t,.13);
+  if(bs===6){huaGu(t,.34);boHit(t,.13)}
+  if(bs===7){banGu(t,.27);if(bar===7){banGu(t+STEP_DUR/2,.3);boHit(t+STEP_DUR/2,.16,true)}}
+ }
+ if(bs===0)erhuNote(pentFreq(bar%2?-2:-5),t,STEP_DUR*7,.032); // 低音二胡托腔
+ let note=MELODY[step];if(!note)return;let[deg,len]=note,dur=len*STEP_DUR*.96,f=pentFreq(deg),mode=bgmLoop%4;
+ if(!full){diziNote(f,t,dur,.055);erhuNote(pentFreq(deg-2),t,dur,.03)}
+ else if(mode===2&&bar%2===0){suonaNote(f,t,dur,.04);erhuNote(f,t,dur,.032)} // 唢呐领奏乐句
+ else if(mode===1){diziNote(f,t,dur,.072);erhuNote(pentFreq(deg-2),t,dur,.036)} // 笛子主奏+二胡和声
+ else{erhuNote(f,t,dur,.068);if(deg>=3)diziNote(f,t+STEP_DUR*2,Math.min(dur,STEP_DUR*2),.03); // 二胡主奏+笛子回声
+  if(mode===3&&len>=2)diziNote(pentFreq(deg+1),t+dur*.58,STEP_DUR*.8,.04)}} // 加花装饰音
+function scheduleBGM(){if(!AC||muted)return;
+ if(AC.state!=='running'){bgmNext=AC.currentTime+.08;return}
+ while(bgmNext<AC.currentTime+.3){scheduleStep(bgmStep,bgmNext);bgmNext+=STEP_DUR;bgmStep=(bgmStep+1)%64;if(bgmStep===0)bgmLoop++}}
+function startBGM(){if(!audio()||muted)return;if(bgmTimer)return;bgmNext=AC.currentTime+.06;scheduleBGM();bgmTimer=setInterval(scheduleBGM,90)}
+function stopBGM(){if(bgmTimer)clearInterval(bgmTimer);bgmTimer=null}
+function toggleMute(){muted=!muted;if(audio())masterBus.gain.setTargetAtTime(muted?0:.9,AC.currentTime,.03);
+ if(muted)stopBGM();else startBGM();return muted}
+addEventListener('pointerdown',()=>startBGM());
+addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M')toggleMute();else startBGM()});
+window.__music={start:startBGM,stop:stopBGM,toggleMute,get playing(){return !!bgmTimer},get muted(){return muted},get step(){return bgmStep},get loop(){return bgmLoop}};
+// --- 分型音效 ---
+function drum(){if(!audio())return;let t=AC.currentTime;banGu(t,.4,sfxBus);huaGu(t,.52,sfxBus)}
+function gong(big){if(!audio())return;let t=AC.currentTime;gongHit(t,!!big,big?.42:.3,sfxBus);boHit(t,big?.24:.14,!!big,sfxBus)}
+function drumPattern(){if(!audio())return;let t=AC.currentTime; // 锣鼓经: 仓才仓才仓才令
+ [0,.17,.34,.51].forEach(o=>{banGu(t+o,.34,sfxBus);gongHit(t+o,false,.2,sfxBus);boHit(t+o,.13,false,sfxBus)});
+ banGu(t+.72,.42,sfxBus);gongHit(t+.72,true,.34,sfxBus);boHit(t+.72,.22,true,sfxBus)}
+function ariaMelody(fast=false){if(!audio())return;let t=AC.currentTime,dt=fast?.11:.17;
+ [4,5,7,5,4,3,4].forEach((deg,i)=>{diziNote(pentFreq(deg),t+i*dt,dt*1.7,.085,sfxBus);erhuNote(pentFreq(deg-2),t+i*dt,dt*1.7,.04,sfxBus)})}
+function erhuSlide(){if(!audio())return;let t=AC.currentTime;
+ erhuNote(pentFreq(3),t,.42,.085,sfxBus,pentFreq(1));erhuNote(pentFreq(4),t+.34,.55,.085,sfxBus,pentFreq(3))}
+function suonaPhrase(){if(!audio())return;let t=AC.currentTime;
+ [5,7,5,4,5].forEach((deg,i)=>suonaNote(pentFreq(deg),t+i*.13,.24,.065,sfxBus));banGu(t,.3,sfxBus);boHit(t+.52,.16,false,sfxBus)}
+function turnCue(){if(!audio())return;let t=AC.currentTime;banGu(t,.34,sfxBus);banGu(t+.13,.26,sfxBus);boHit(t+.13,.08,false,sfxBus)}
+function fanfare(){if(!audio())return;let t=AC.currentTime;
+ for(let i=0;i<6;i++)banGu(t+i*.07,.3+i*.03,sfxBus);huaGu(t,.55,sfxBus);
+ [0,2,4,5,7].forEach((deg,i)=>{suonaNote(pentFreq(deg),t+.1+i*.14,.34,.06,sfxBus);diziNote(pentFreq(deg),t+.1+i*.14,.34,.07,sfxBus)});
+ gongHit(t+.72,true,.4,sfxBus);boHit(t+.72,.24,true,sfxBus)}
+function lament(){if(!audio())return;let t=AC.currentTime;
+ [4,3,2,0].forEach((deg,i)=>erhuNote(pentFreq(deg),t+i*.26,.5,.08,sfxBus,pentFreq(deg+1)));gongHit(t+1.05,true,.22,sfxBus)}
+function cardSfx(c){if(!audio())return;let t=AC.currentTime,n=c.name;
+ if(n==='花鼓'){[0,.14,.28].forEach(o=>huaGu(t+o,.55,sfxBus));banGu(t,.34,sfxBus);boHit(t+.28,.15,false,sfxBus);return}
+ if(n==='锣鼓经'){drumPattern();return}
+ if(n==='大锣'){gong(true);huaGu(t,.45,sfxBus);return}
+ if(n==='司鼓'){for(let i=0;i<7;i++)banGu(t+i*.065,.26+i*.035,sfxBus);huaGu(t+.46,.55,sfxBus);boHit(t+.46,.15,false,sfxBus);return}
+ if(n==='二胡'){erhuSlide();return}
+ if(n==='唢呐'){suonaPhrase();return}
+ if(c.type==='Aria'){if(n.includes('快板'))ariaMelody(true);
+  else if(n.includes('慢板')){diziNote(pentFreq(4),t,.7,.08,sfxBus);erhuNote(pentFreq(5),t+.3,.8,.07,sfxBus,pentFreq(4))}
+  else if(n.includes('夫妻'))suonaPhrase();else ariaMelody();return}
+ if(c.type==='Item'){[2,4,5].forEach((deg,i)=>diziNote(pentFreq(deg),t+i*.12,.34,.07,sfxBus));return}
+ // 行当登场亮相: 板鼓+锣钹, 各行当再加标志音
+ banGu(t,.36,sfxBus);huaGu(t,.42,sfxBus);boHit(t+.12,.11,false,sfxBus);
+ if(n==='净角')gongHit(t+.08,true,.3,sfxBus);
+ else if(n==='武生'){for(let i=0;i<4;i++)banGu(t+.1+i*.06,.3,sfxBus)}
+ else if(n==='丑角'){diziNote(pentFreq(7),t+.1,.18,.07,sfxBus);diziNote(pentFreq(2),t+.26,.3,.07,sfxBus)}
+ else if(['花旦','水袖','彩旦'].includes(n))diziNote(pentFreq(7),t+.1,.42,.075,sfxBus);
+ else if(n==='老生'||n==='老旦')erhuNote(pentFreq(0),t+.1,.55,.07,sfxBus,pentFreq(2));
+ else if(n==='小生')diziNote(pentFreq(5),t+.1,.42,.07,sfxBus)}
 let parts=[],floaters=[],shake=0,T=0,flyers=[],bigFx=null,banner=null;
 function flyCard(c,x1,y1,x2,y2){flyers.push({c,x:x1,y:y1,x2,y2,t:0})}
 function skillFx(txt,col='#ffd700',lyric=''){bigFx={txt,col,t:0,lyric};shake=Math.max(shake,6)}
-function turnBanner(txt){banner={txt,t:0}}
+function turnBanner(txt){banner={txt,t:0};turnCue()}
 function burst(px,py,col,n=26){for(let i=0;i<n;i++){let a=Math.random()*6.28,v=1+Math.random()*4;parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,life:1,col,r:2+Math.random()*4})}}
 function floater(txt,px,py,col='#ffd700'){floaters.push({txt,x:px,y:py,life:1,col})}
 function fx(){parts=parts.filter(q=>q.life>0);parts.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.vy+=.12;q.life-=.02;x.globalAlpha=q.life;x.fillStyle=q.col;x.beginPath();x.arc(q.x,q.y,q.r,0,7);x.fill()});x.globalAlpha=1;
@@ -54,16 +167,17 @@ const LYRICS={'花旦':'手提花篮去采花~','小生':'十年寒窗盼功名'
 let state='title',level=1,php=30,ehp=24,pshield=0,eshield=0,hover=-1,mana=3,maxMana=3,hand=[],ehand=[],board=[],eboard=[],deck=[],edeck=[],msg='',turn=1,score=0;
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function makeDeck(){let d=[];CARDS.forEach(c=>{d.push({...c});d.push({...c})});return shuffle(d)}
-function start(lv){level=lv;php=30;pshield=0;eshield=0;ehp=13+lv*5;maxMana=3;mana=3;turn=1;deck=makeDeck();edeck=makeDeck();hand=deck.splice(0,4);ehand=edeck.splice(0,4);board=[];eboard=[];state='play';msg='Your turn — click a card, then End Turn';drum();turnBanner('第'+lv+'幕 · 开锣!')}
+function start(lv){level=lv;php=30;pshield=0;eshield=0;ehp=13+lv*5;maxMana=3;mana=3;turn=1;deck=makeDeck();edeck=makeDeck();hand=deck.splice(0,4);ehand=edeck.splice(0,4);board=[];eboard=[];state='play';startBGM();msg='Your turn — click a card, then End Turn';drum();turnBanner('第'+lv+'幕 · 开锣!')}
 function draw(n){for(let i=0;i<n&&deck.length;i++)hand.push(deck.pop())}
 function playCard(i){let c=hand[i];if(!c||c.cost>mana){msg='Not enough mana!';beep(160,.2,'square');return}
- mana-=c.cost;hand.splice(i,1);drum();flyCard(c,handX(i,hand.length+1),585,460+board.length*130,c.atk||c.hp?425:265);skillFx(c.name+'!',c.type=='Aria'?'#c084fc':'#ffd700',LYRICS[c.name]||'');if(c.type=='Aria')ariaMelody();else if(c.name.includes('锣'))gong();else if(c.name=='二胡')erhuSlide();else drumPattern();
+ mana-=c.cost;hand.splice(i,1);flyCard(c,handX(i,hand.length+1),585,460+board.length*130,c.atk||c.hp?425:265);skillFx(c.name+'!',c.type=='Aria'?'#c084fc':'#ffd700',LYRICS[c.name]||'');cardSfx(c);
  if(c.spell){let d=c.spell;let ab=Math.min(eshield,d);eshield-=ab;d-=ab;ehp-=d;msg=c.name+' deals '+c.spell+'!';beep(600,.2);burst(640,300,'#ff4757',36);floater('-'+c.spell,900,180,'#ff6b81');shake=8}
  if(c.buff){board.forEach(b=>b.atk+=c.buff);skillFx('全队 +'+c.buff+'攻!');drumPattern()} if(c.aoe){eboard.forEach(b=>b.curHp-=c.aoe);eboard=eboard.filter(b=>b.curHp>0);ehp-=1;gong(true);burst(640,340,'#ffa502',60);floater('群伤 -'+c.aoe,560,300,'#ffa502')} if(c.shield){pshield+=c.shield;floater('🛡+'+c.shield,200,680,'#74b9ff');burst(300,650,'#74b9ff',26)} if(c.heal){php=Math.min(30,php+c.heal);msg='Heal '+c.heal;beep(880,.3);burst(300,650,'#2ed573',30);floater('+'+c.heal,180,700,'#7bed9f')}
  if(c.draw)draw(c.draw);
  if(c.atk||c.hp){board.push({...c,curHp:c.hp});msg=c.name+' takes the stage!';burst(460+board.length*130,500,'#ffd700',24);floater(c.icon+' 登场!',460+board.length*130,420)}
  score+=c.cost*10;checkEnd()}
 function attack(){ // board attacks enemy board/hero
+ if(board.length&&audio()){let t=AC.currentTime;banGu(t,.3,sfxBus);boHit(t+.08,.1,false,sfxBus)}
  board.forEach((c,i)=>{burst(460+i*130,340,'#ffa502',18);if(eboard.length){let t=eboard[0];t.curHp-=c.atk;msg=c.name+' hits '+t.name;floater('-'+c.atk,460,300,'#ff6b81');if(t.curHp<=0){burst(460,340,'#eccc68',40);eboard.shift()}}else{ehp-=c.atk;floater('-'+c.atk,900,180,'#ff6b81')}});shake=Math.max(shake,5);
 }
 function enemyTurn(){let em=Math.min(8,1+turn);
@@ -75,8 +189,8 @@ function enemyTurn(){let em=Math.min(8,1+turn);
  if(edeck.length)ehand.push(edeck.pop());
  turn++;maxMana=Math.min(10,maxMana+1);mana=maxMana;draw(1);msg='Your turn '+turn;turnBanner('你的回合 · 第'+turn+'轮');beep(440,.15);checkEnd()}
 function endTurn(){attack();if(checkEnd())return;setTimeout(enemyTurn,600);msg='Enemy troupe performs...'}
-function checkEnd(){if(ehp<=0){state=level>=3?'win':'levelwin';score+=500;beep(1046,.5);skillFx(level>=3?'大轴压台!':'本幕告捷!');for(let i=0;i<5;i++)burst(250+i*200,300,['#ffd700','#ff6b81','#7bed9f'][i%3],40);return true}
- if(php<=0){state='lose';beep(120,.6,'sawtooth');return true}return false}
+function checkEnd(){if(ehp<=0){state=level>=3?'win':'levelwin';score+=500;fanfare();skillFx(level>=3?'大轴压台!':'本幕告捷!');for(let i=0;i<5;i++)burst(250+i*200,300,['#ffd700','#ff6b81','#7bed9f'][i%3],40);return true}
+ if(php<=0){state='lose';lament();return true}return false}
 function handX(i,n){let sp=Math.min(130,920/Math.max(n,1));return 640-(n-1)*sp/2-60+i*sp}
 function rr(a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r);x.fill()}
 
@@ -228,7 +342,7 @@ function drawAll(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Ma
  if(state=='title'){x.fillStyle='#ffd700';x.font='bold 72px serif';x.textAlign='center';x.fillText('光山花鼓戏',640,260);
   x.font='40px serif';x.fillText('Huagu Opera Duel',640,330);x.fillStyle='#fff';x.font='24px serif';
   x.fillText('Card battle of roles, drums & arias from Guangshan',640,400);
-  x.fillText('Click / SPACE to start · 3 stages · Beat the rival troupe!',640,450);x.textAlign='left';
+  x.fillText('Click / SPACE to start · 3 stages · Beat the rival troupe!',640,450);x.font='19px serif';x.fillStyle='#ffd700';x.fillText('♪ 戏曲乐队 BGM:板鼓·花鼓·锣·钹·二胡·唢呐·笛子 · M 静音',640,482);x.fillStyle='#fff';x.textAlign='left';
   [0,3,4,10].forEach((ci,i)=>{x.save();x.translate(430+i*140,445);x.rotate((i-1.5)*.09);card(CARDS[ci],-60,0);x.restore()});fx();x.restore();return}
  x.fillStyle='rgba(0,0,0,.45)';rr(105,88,300,44,10);rr(880,88,300,44,10);rr(105,712,430,44,10);
  x.fillStyle='#fff';x.font='bold 24px serif';
@@ -260,19 +374,19 @@ window.__game={get state(){return state},start,playCard,endTurn,get php(){return
 setInterval(()=>drawAll(),50);drawAll();
 // ===== Four-player party mode =====
 let party=null,partyHuman=1;
-function startParty(humans){partyHuman=humans;party={cur:0,round:1,msg:'',players:['花旦队','小生队','老生队','丑角队'].map((n,i)=>({name:n,human:i<humans,hp:28,mana:3,maxMana:3,hand:makeDeck().splice(0,4),deck:makeDeck(),board:[],alive:true,shield:0}))};state='party';party.msg=party.players[0].name+' 出牌';drum();turnBanner(party.players[0].name+' 的回合');if(!party.players[0].human)setTimeout(partyAI,800)}
+function startParty(humans){partyHuman=humans;party={cur:0,round:1,msg:'',players:['花旦队','小生队','老生队','丑角队'].map((n,i)=>({name:n,human:i<humans,hp:28,mana:3,maxMana:3,hand:makeDeck().splice(0,4),deck:makeDeck(),board:[],alive:true,shield:0}))};state='party';startBGM();party.msg=party.players[0].name+' 出牌';drum();turnBanner(party.players[0].name+' 的回合');if(!party.players[0].human)setTimeout(partyAI,800)}
 function partyNext(){let p=party;do{p.cur=(p.cur+1)%4;if(p.cur==0)p.round++}while(!p.players[p.cur].alive);
  let pl=p.players[p.cur];pl.maxMana=Math.min(10,pl.maxMana+ (p.round>1?1:0));pl.mana=pl.maxMana;if(pl.deck.length)pl.hand.push(pl.deck.pop());
  p.msg=pl.name+(pl.human?' 出牌':' AI思考...');turnBanner(pl.name+' 的回合');if(!pl.human)setTimeout(partyAI,700)}
 function partyPlay(i){let p=party,pl=p.players[p.cur],c=pl.hand[i];if(!c||c.cost>pl.mana)return;
- pl.mana-=c.cost;pl.hand.splice(i,1);drum();flyCard(c,handX(i,pl.hand.length+1),470,60+p.cur*315,230);skillFx(c.name+'!',c.type=='Aria'?'#c084fc':'#ffd700',LYRICS[c.name]||'');if(c.type=='Aria')ariaMelody();else if(c.name.includes('锣'))gong();else if(c.name=='二胡')erhuSlide();else drumPattern();
+ pl.mana-=c.cost;pl.hand.splice(i,1);flyCard(c,handX(i,pl.hand.length+1),470,60+p.cur*315,230);skillFx(c.name+'!',c.type=='Aria'?'#c084fc':'#ffd700',LYRICS[c.name]||'');cardSfx(c);
  let targets=p.players.filter((q,j)=>j!=p.cur&&q.alive),t=(pl.human||Math.random()<.5)?targets[Math.random()*targets.length|0]:targets.reduce((m,q)=>q.hp<m.hp?q:m,targets[0]);
  if(c.spell&&t){let d=c.spell,ab=Math.min(t.shield||0,d);t.shield=(t.shield||0)-ab;t.hp-=(d-ab);p.msg=pl.name+' '+c.name+' 打 '+t.name+' -'+c.spell;burst(640,300,'#ff4757',36);floater('-'+c.spell,600,280,'#ff6b81');shake=8}
  if(c.buff)pl.board.forEach(b=>b.atk+=c.buff);if(c.aoe){p.players.forEach((q,j)=>{if(j!=p.cur&&q.alive){q.board.forEach(b=>b.curHp-=c.aoe);q.board=q.board.filter(b=>b.curHp>0);q.hp-=1}});gong(true);burst(640,300,'#ffa502',60)}if(c.shield){pl.shield=(pl.shield||0)+c.shield;floater('🛡+'+c.shield,120+p.cur*315,200,'#74b9ff')}if(c.heal)pl.hp=Math.min(28,pl.hp+c.heal);
  if(c.draw)for(let k=0;k<c.draw&&pl.deck.length;k++)pl.hand.push(pl.deck.pop());
  if(c.atk||c.hp){pl.board.push({...c,curHp:c.hp});p.msg=pl.name+' 上场 '+c.name;burst(200+p.cur*315,260,'#ffd700',24);floater(c.icon+' 登场!',160+p.cur*315,200)}
  partyCheck()}
-function partyAttack(){let p=party,pl=p.players[p.cur];
+function partyAttack(){let p=party,pl=p.players[p.cur];if(pl.board.length&&audio()){let t=AC.currentTime;banGu(t,.3,sfxBus);boHit(t+.08,.1,false,sfxBus)}
  pl.board.forEach(c=>{let ts=p.players.filter((q,j)=>j!=p.cur&&q.alive);if(!ts.length)return;let t=ts[0];
   if(t.board.length){t.board[0].curHp-=c.atk;floater('-'+c.atk,120+party.players.indexOf(t)*315,250,'#ff6b81');if(t.board[0].curHp<=0)t.board.shift()}else{let d=c.atk,ab=Math.min(t.shield||0,d);t.shield=(t.shield||0)-ab;t.hp-=(d-ab);floater('-'+d,120+party.players.indexOf(t)*315,220,'#ff6b81')}});
  partyCheck()}
@@ -280,9 +394,9 @@ function partyEnd(){partyAttack();if(state!='party')return;partyNext()}
 function partyAI(){if(state!='party')return;let pl=party.players[party.cur];
  pl.hand.sort((a,b)=>((pl.hp<10&&b.heal?99:b.cost)-(pl.hp<10&&a.heal?99:a.cost)));for(let i=pl.hand.length-1;i>=0;i--)if(pl.hand[i].cost<=pl.mana)partyPlay(i);
  setTimeout(()=>{if(state=='party')partyEnd()},500)}
-function partyCheck(){party.players.forEach((pl,i)=>{if(pl.hp<=0&&pl.alive){pl.alive=false;skillFx(pl.name+' 出局!','#ff6b81');burst(160+i*315,260,'#ff4757',70);floater('💀 淘汰',100+i*315,220,'#ff6b81');shake=14}});
+function partyCheck(){party.players.forEach((pl,i)=>{if(pl.hp<=0&&pl.alive){pl.alive=false;skillFx(pl.name+' 出局!','#ff6b81');gong(true);burst(160+i*315,260,'#ff4757',70);floater('💀 淘汰',100+i*315,220,'#ff6b81');shake=14}});
  let alive=party.players.filter(pl=>pl.alive);
- if(alive.length<=1){state='partywin';party.winner=alive[0]?alive[0].name:'平局';beep(1046,.5)}}
+ if(alive.length<=1){state='partywin';party.winner=alive[0]?alive[0].name:'平局';fanfare()}}
 function drawParty(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85;if(shake<.4)shake=0}drawStage();
  x.fillStyle='#ffd700';x.font='bold 30px serif';x.fillText('🎉 四人聚会 · 第'+party.round+'轮 · 淘汰制',390,128);
  party.players.forEach((pl,i)=>{let px=30+i*315,py=178;
