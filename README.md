@@ -1,6 +1,8 @@
 # Huagu Opera Duel · 光山花鼓戏
 
-[![make.fun](https://make.fun/badge/competition/bently20191014-collab/makefun-card.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+[![make.fun · best-card-game-20261218-0000](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+[![rank](https://make.fun/badge/best-card-game-20261218-0000/bently20191014-collab/huagu-opera-duel/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+[![reward](https://make.fun/badge/best-card-game-20261218-0000/bently20191014-collab/huagu-opera-duel/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
 Built for make.fun bounty: https://make.fun/bounty/best-card-game-20261218-0000
 
