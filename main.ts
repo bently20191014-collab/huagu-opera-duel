@@ -20,10 +20,10 @@ import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
 // Huagu Opera Duel — agent-written entry configuration for the make.fun
-// "best stealth game" bounty (best-card-game-20261218-0000).
-// The game itself lives in game/ (index.html + src/main.js, levels.js, audio.js):
-// a 90s pinball table crossed by a masked chrome ball, four neon tables,
-// lantern wardens with vision cones, decoy balls, and a jackpot relic per table.
+// "best card game" bounty (best-card-game-20261218-0000).
+// The game itself lives in game/ (index.html + src/main.js): a Guangshan
+// Huagu Opera card battle — 22 role/instrument/aria cards with sung lyrics,
+// 3 solo stages plus a 4-player party elimination mode.
 // This program only hands the entry in: it copies game/ and screenshots/ to the
 // output directory and writes dossier.json via the vendored make.fun library.
 const entryMeta = {
