@@ -25,7 +25,7 @@ function fx(){parts=parts.filter(q=>q.life>0);parts.forEach(q=>{q.x+=q.vx;q.y+=q
   x.save();x.globalAlpha=a;x.translate(640,242);x.scale(sc,sc);x.rotate(-.04);
   x.font='bold 76px serif';x.textAlign='center';x.lineWidth=12;x.strokeStyle='#5c0e24';x.strokeText(bigFx.txt,0,0);
   let tg=x.createLinearGradient(0,-60,0,20);tg.addColorStop(0,'#fff7cc');tg.addColorStop(.5,bigFx.col);tg.addColorStop(1,'#b8860b');x.fillStyle=tg;x.fillText(bigFx.txt,0,0);
-  x.font='40px serif';x.fillText('✨ 🥁 ✨',0,58);if(bigFx.lyric){x.font='italic bold 30px serif';x.fillStyle='#ffeaa7';x.fillText('“'+bigFx.lyric+'”',0,108)}x.textAlign='left';x.restore()}}}
+  x.font='40px serif';x.fillText('✨ 🥁 ✨',0,58);if(bigFx.lyric){x.font='italic bold 30px serif';x.fillStyle='rgba(0,0,0,.72)';x.beginPath();x.roundRect(-300,78,600,46,10);x.fill();x.strokeStyle='#ffd700';x.lineWidth=1.6;x.stroke();x.fillStyle='#ffeaa7';x.fillText('唱词: '+bigFx.lyric,0,110)}x.textAlign='left';x.restore()}}}
 const CARDS=[
 {name:'花旦',en:'Huadan',cost:2,atk:3,hp:4,icon:'🌸',type:'Role',desc:'Lead female role'},
 {name:'小生',en:'Xiaosheng',cost:2,atk:2,hp:5,icon:'🎭',type:'Role',desc:'Young scholar'},
@@ -79,17 +79,109 @@ function checkEnd(){if(ehp<=0){state=level>=3?'win':'levelwin';score+=500;beep(1
  if(php<=0){state='lose';beep(120,.6,'sawtooth');return true}return false}
 function handX(i,n){let sp=Math.min(130,920/Math.max(n,1));return 640-(n-1)*sp/2-60+i*sp}
 function rr(a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r);x.fill()}
+
+// ===== 戏曲立绘：脸谱/头面凤冠/水袖/戏服纹样 (Canvas绘制) =====
+function robePattern(px,py,w,h,col){x.save();x.beginPath();x.roundRect(px,py,w,h,8);x.clip();
+ x.strokeStyle='rgba(255,215,0,.55)';x.lineWidth=1.4;
+ for(let i=-2;i<7;i++){x.beginPath();x.arc(px+i*22,py+h-8,13,Math.PI,0);x.stroke();x.beginPath();x.arc(px+i*22+11,py+h-22,13,Math.PI,0);x.stroke()} // 海水江崖纹
+ x.fillStyle='rgba(255,215,0,.8)';for(let i=0;i<6;i++){x.beginPath();x.arc(px+14+i*18,py+16+(i%2)*14,3.2,0,7);x.fill()} // 团花
+ x.strokeStyle='rgba(255,255,255,.65)';x.beginPath();x.moveTo(px+w/2-16,py+4);x.lineTo(px+w/2,py+34);x.lineTo(px+w/2+16,py+4);x.stroke(); // 交领
+ x.restore()}
+function waterSleeves(cx,cy,col){[-1,1].forEach(d=>{let wv=Math.sin(T*3+d)*5;x.fillStyle='rgba(255,252,240,.96)';x.strokeStyle=col;x.lineWidth=2;
+ x.beginPath();x.moveTo(cx+d*24,cy);x.quadraticCurveTo(cx+d*52,cy+14+wv,cx+d*48,cy+48+wv);x.quadraticCurveTo(cx+d*34,cy+56+wv,cx+d*26,cy+34);x.closePath();x.fill();x.stroke();
+ x.fillStyle=col;x.fillRect(cx+d*48-(d>0?5:0),cy+42+wv,5,10)})}
+function phoenixCrown(cx,cy,scale=1){x.save();x.translate(cx,cy);x.scale(scale,scale);
+ x.strokeStyle='#ffd700';x.lineWidth=3;[-34,-17,0,17,34].forEach((dx,i)=>{x.beginPath();x.moveTo(dx*.5,0);x.quadraticCurveTo(dx,-30-Math.abs(dx)*.2,dx*1.25,-42+Math.abs(dx)*.35);x.stroke();
+  x.fillStyle=['#ff2e63','#ffd700','#00c2a8','#ff2e63','#ffd700'][i];x.beginPath();x.arc(dx*1.25,-42+Math.abs(dx)*.35,6,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=1;x.stroke();x.strokeStyle='#ffd700';x.lineWidth=3});
+ x.fillStyle='#8f1239';x.beginPath();x.ellipse(0,-4,30,13,0,Math.PI,0);x.fill();x.stroke();
+ x.fillStyle='#ffd700';x.beginPath();x.arc(0,-16,8,0,7);x.fill();x.fillStyle='#e11d48';x.beginPath();x.arc(0,-16,4,0,7);x.fill();
+ [-24,-12,12,24].forEach(dx=>{x.strokeStyle='#ffd700';x.beginPath();x.moveTo(dx,2);x.lineTo(dx,18);x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(dx,21,3,0,7);x.fill()}); // 珠帘流苏
+ x.restore()}
+function operaFace(c,cx,cy){let n=c.name;
+ // 戏服身段
+ let robe={花旦:'#e11d48',水袖:'#f472b6',老旦:'#7c3aed',彩旦:'#f59e0b',小生:'#2563eb',武生:'#0f766e',老生:'#92400e',净角:'#111827',丑角:'#16a34a'}[n]||'#c9184a';
+ x.fillStyle=robe;x.beginPath();x.moveTo(cx-34,cy+58);x.quadraticCurveTo(cx-28,cy+18,cx-13,cy+12);x.lineTo(cx+13,cy+12);x.quadraticCurveTo(cx+28,cy+18,cx+34,cy+58);x.closePath();x.fill();
+ robePattern(cx-34,cy+12,68,48,robe);
+ if(['花旦','水袖','彩旦','老旦'].includes(n))waterSleeves(cx,cy+22,robe);
+ if(n=='武生'){x.strokeStyle='#e5e7eb';x.lineWidth=4;x.beginPath();x.moveTo(cx+28,cy+42);x.lineTo(cx+52,cy-28);x.stroke();x.fillStyle='#e11d48';x.beginPath();x.moveTo(cx+52,cy-28);x.lineTo(cx+38,cy-14);x.lineTo(cx+50,cy-10);x.closePath();x.fill()} // 红缨枪
+ // 脸
+ let skin=n=='净角'?'#b91c1c':n=='丑角'?'#fff7ed':'#ffe4d6';
+ x.fillStyle=skin;x.beginPath();x.ellipse(cx,cy,19,23,0,0,7);x.fill();x.strokeStyle='rgba(90,40,20,.5)';x.lineWidth=1;x.stroke();
+ if(n=='净角'){ // 脸谱:黑眉白眼窝金纹
+  x.fillStyle='#111';x.beginPath();x.ellipse(cx,cy-13,19,9,0,Math.PI,0);x.fill();
+  x.fillStyle='#fff';[-9,9].forEach(dx=>{x.beginPath();x.ellipse(cx+dx,cy-3,7,5,0,0,7);x.fill()});
+  x.strokeStyle='#ffd700';x.lineWidth=2.4;x.beginPath();x.moveTo(cx,cy-20);x.lineTo(cx,cy+4);x.stroke();
+  x.beginPath();x.arc(cx,cy+12,10,.15*Math.PI,.85*Math.PI);x.stroke();
+  [-14,14].forEach(dx=>{x.fillStyle='#111';x.beginPath();x.arc(cx+dx,cy+8,5,0,7);x.fill()});
+ } else if(n=='丑角'){ // 豆腐块白鼻梁
+  x.fillStyle='#fff';x.beginPath();x.ellipse(cx,cy+1,10,13,0,0,7);x.fill();x.strokeStyle='#111';x.stroke();
+  x.fillStyle='#e11d48';x.beginPath();x.arc(cx-13,cy+8,5,0,7);x.arc(cx+13,cy+8,5,0,7);x.fill();
+ } else {
+  // 行当妆容:胭脂眼影+柳叶眉+樱唇
+  x.fillStyle='rgba(244,114,182,.75)';[-9,9].forEach(dx=>{x.beginPath();x.ellipse(cx+dx,cy-5,7,4,-.3*Math.sign(dx),0,7);x.fill()});
+  x.strokeStyle='#2b1608';x.lineWidth=2.2;[-1,1].forEach(d=>{x.beginPath();x.moveTo(cx+d*3,cy-10);x.quadraticCurveTo(cx+d*10,cy-14,cx+d*15,cy-9);x.stroke()}); // 眉
+  x.fillStyle='rgba(244,114,182,.55)';[-13,13].forEach(dx=>{x.beginPath();x.arc(cx+dx,cy+7,5,0,7);x.fill()}); // 腮红
+  x.fillStyle='#be123c';x.beginPath();x.ellipse(cx,cy+13,5,2.6,0,0,7);x.fill(); // 唇
+  if(n=='老旦'||n=='老生'){x.strokeStyle='rgba(90,60,40,.7)';x.lineWidth=1;[-1,1].forEach(d=>{x.beginPath();x.moveTo(cx+d*6,cy+8);x.quadraticCurveTo(cx+d*11,cy+11,cx+d*14,cy+9);x.stroke()})} // 法令纹
+ }
+ // 眼睛(净角已画眼窝)
+ x.fillStyle='#111';[-8,8].forEach(dx=>{x.beginPath();x.ellipse(cx+dx,cy-2,2.6,3.4,0,0,7);x.fill()});
+ x.strokeStyle='#111';x.lineWidth=1.6;[-1,1].forEach(d=>{x.beginPath();x.moveTo(cx+d*5,cy-5);x.quadraticCurveTo(cx+d*10,cy-7,cx+d*13,cy-4);x.stroke()}); // 眼线吊梢
+ // 头面/冠帽/髯口
+ if(['花旦','水袖','彩旦'].includes(n))phoenixCrown(cx,cy-18,n=='彩旦'?.82:1);
+ else if(n=='老旦'){x.fillStyle='#1f2937';x.beginPath();x.ellipse(cx,cy-17,20,11,0,Math.PI,0);x.fill();x.fillStyle='#e5e7eb';x.beginPath();x.arc(cx,cy-27,8,0,7);x.fill();x.strokeStyle='#ffd700';x.beginPath();x.moveTo(cx-8,cy-24);x.lineTo(cx+10,cy-30);x.stroke()} // 银发髻+簪
+ else if(n=='小生'){x.fillStyle='#111827';x.beginPath();x.ellipse(cx,cy-16,20,12,0,Math.PI,0);x.fill();x.fillRect(cx-20,cy-18,40,6);
+  [-1,1].forEach(d=>{x.strokeStyle='#f8fafc';x.lineWidth=3;x.beginPath();x.moveTo(cx+d*18,cy-18);x.quadraticCurveTo(cx+d*38,cy-34,cx+d*44,cy-8);x.stroke()})} // 巾+飘带
+ else if(n=='武生'){x.fillStyle='#0f766e';x.beginPath();x.ellipse(cx,cy-16,21,12,0,Math.PI,0);x.fill();
+  [-1,1].forEach(d=>{x.strokeStyle='#ffd700';x.lineWidth=3;x.beginPath();x.moveTo(cx+d*12,cy-24);x.quadraticCurveTo(cx+d*42,cy-58,cx+d*50,cy-24);x.stroke();
+   x.fillStyle='#e11d48';x.beginPath();x.arc(cx+d*50,cy-24,5,0,7);x.fill()})} // 翎子
+ else if(n=='净角'||n=='丑角'){x.fillStyle='#111';x.beginPath();x.ellipse(cx,cy-18,21,11,0,Math.PI,0);x.fill();x.fillStyle='#ffd700';x.beginPath();x.arc(cx,cy-25,6,0,7);x.fill()}
+ if(n=='老生'||n=='净角'){ // 三绺髯
+  x.fillStyle=n=='净角'?'#111':'#d6d3d1';[-11,0,11].forEach(dx=>{x.beginPath();x.moveTo(cx+dx-6,cy+16);x.quadraticCurveTo(cx+dx,cy+52,cx+dx+6,cy+16);x.closePath();x.fill()});
+  x.strokeStyle='rgba(0,0,0,.25)';[-6,0,6].forEach(dx=>{x.beginPath();x.moveTo(cx+dx,cy+18);x.lineTo(cx+dx,cy+44);x.stroke()})}
+ if(n=='丑角'){x.fillStyle='#111';x.beginPath();x.arc(cx-16,cy-20,7,0,7);x.arc(cx+16,cy-20,7,0,7);x.fill()} // 双髻
+}
+function operaProp(c,cx,cy){let n=c.name;x.save();x.translate(cx,cy);
+ if(n.includes('花鼓')&&c.type=='Instrument'||n=='司鼓'){ // 花鼓+鼓槌
+  x.fillStyle='#b91c1c';x.beginPath();x.ellipse(0,8,42,30,0,0,7);x.fill();x.fillStyle='#fff7ed';x.beginPath();x.ellipse(0,2,42,17,0,0,7);x.fill();x.strokeStyle='#92400e';x.lineWidth=3;x.stroke();
+  x.fillStyle='#e11d48';for(let i=0;i<8;i++){x.beginPath();x.arc(-35+i*10,20,3,0,7);x.fill()}
+  x.strokeStyle='#92400e';x.lineWidth=5;[-1,1].forEach(d=>{x.beginPath();x.moveTo(d*44,-34);x.lineTo(d*12,-4);x.stroke();x.fillStyle='#ffd700';x.beginPath();x.arc(d*44,-34,6,0,7);x.fill()});
+ } else if(n.includes('锣')){ // 大锣
+  let gg=x.createRadialGradient(-10,-12,5,0,0,46);gg.addColorStop(0,'#fef3c7');gg.addColorStop(.6,'#d4a017');gg.addColorStop(1,'#92400e');x.fillStyle=gg;x.beginPath();x.arc(0,0,44,0,7);x.fill();
+  x.strokeStyle='#7c2d12';x.lineWidth=3;[34,24].forEach(r=>{x.beginPath();x.arc(0,0,r,0,7);x.stroke()});
+  x.fillStyle='#b45309';x.beginPath();x.arc(0,0,11,0,7);x.fill();x.strokeStyle='#e11d48';x.lineWidth=4;x.beginPath();x.moveTo(-30,-38);x.quadraticCurveTo(0,-56,30,-38);x.stroke();
+ } else if(n=='二胡'){x.fillStyle='#7c2d12';x.beginPath();x.ellipse(-18,30,17,13,0,0,7);x.fill();x.strokeStyle='#451a03';x.lineWidth=5;x.beginPath();x.moveTo(-12,24);x.lineTo(28,-42);x.stroke();
+  x.strokeStyle='#fde68a';x.lineWidth=1.4;[-3,3].forEach(o=>{x.beginPath();x.moveTo(-18+o,30);x.lineTo(28+o,-42);x.stroke()});
+  x.strokeStyle='#e5e7eb';x.lineWidth=2.4;x.beginPath();x.moveTo(-42,-8);x.lineTo(34,38);x.stroke();x.fillStyle='#ffd700';x.beginPath();x.arc(30,-44,6,0,7);x.fill();
+ } else if(n=='唢呐'){x.fillStyle='#92400e';x.beginPath();x.moveTo(-42,30);x.lineTo(24,-24);x.lineTo(34,-14);x.lineTo(-24,42);x.closePath();x.fill();
+  x.fillStyle='#d4a017';x.beginPath();x.ellipse(-36,34,20,12,.7,0,7);x.fill();x.fillStyle='#111';for(let i=0;i<5;i++){x.beginPath();x.arc(-16+i*11,22-i*10,3,0,7);x.fill()}
+  x.strokeStyle='#e11d48';x.lineWidth=3;x.beginPath();x.moveTo(28,-20);x.quadraticCurveTo(46,-6,40,12);x.stroke();
+ } else if(c.type=='Aria'){ // 唱腔:水袖人物剪影+曲谱卷轴
+  x.fillStyle='#fffbeb';x.fillRect(-46,-38,92,72);x.strokeStyle='#b45309';x.lineWidth=3;x.strokeRect(-46,-38,92,72);
+  x.fillStyle='#92400e';[-46,46].forEach(dx=>{x.beginPath();x.ellipse(dx, -2,6,38,0,0,7);x.fill()});
+  x.strokeStyle='rgba(120,53,15,.55)';x.lineWidth=1.4;for(let i=0;i<4;i++){x.beginPath();x.moveTo(-36,-24+i*16);x.lineTo(36,-24+i*16);x.stroke()}
+  x.fillStyle='#6d28d9';x.font='bold 30px serif';x.textAlign='center';x.fillText('♪',-18,2);x.fillText('♫',16,20);x.textAlign='left';
+  x.fillStyle='#be123c';x.font='bold 17px serif';x.textAlign='center';x.fillText(n.replace('唱腔·',''),0,30);x.textAlign='left';
+ } else { // 光山物产:茶/银杏/月
+  x.font='54px serif';x.textAlign='center';x.fillText(c.icon,0,22);x.textAlign='left';
+  x.strokeStyle='rgba(255,215,0,.8)';x.lineWidth=2;x.beginPath();x.arc(0,0,42,0,7);x.stroke();
+ }
+ x.restore()}
+
 function card(c,px,py,face=true){x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=14;x.shadowOffsetY=6;
  let cg=x.createLinearGradient(px,py,px,py+150);if(face){cg.addColorStop(0,'#fffdf4');cg.addColorStop(1,'#ffe9b8')}else{cg.addColorStop(0,'#a4133c');cg.addColorStop(1,'#5c0e24')}
  x.fillStyle=cg;rr(px,py,120,150,12);x.restore();x.strokeStyle='#ffd700';x.lineWidth=3;x.stroke();
  x.strokeStyle='rgba(164,19,60,.5)';x.lineWidth=1;x.beginPath();x.roundRect(px+5,py+5,110,140,9);x.stroke();
- if(!face){x.font='58px serif';x.fillText('🥁',px+30,py+88);x.fillStyle='#ffd700';x.font='bold 17px serif';x.fillText('花鼓戏',px+32,py+122);return}
+ if(!face){operaProp({name:'花鼓',type:'Instrument',icon:'🥁'},px+60,py+72);x.fillStyle='#ffd700';x.font='bold 17px serif';x.fillText('花鼓戏',px+32,py+122);return}
  let band={Role:'#c9184a',Instrument:'#e07a1f',Aria:'#6d28d9',Item:'#15803d'}[c.type]||'#7a1f2b';
  x.fillStyle=band;rr(px+5,py+5,110,26,8);x.fillStyle='#fff';x.font='bold 19px serif';x.fillText(c.name,px+10,py+25);
  x.font='11px serif';x.fillStyle='#555';x.fillText(c.en+' · '+c.type,px+10,py+45);
  let pg=x.createLinearGradient(px,py+48,px,py+112);pg.addColorStop(0,band);pg.addColorStop(1,'#2b0f1a');x.fillStyle=pg;rr(px+8,py+48,104,64,8);
- x.fillStyle='rgba(255,240,190,.92)';x.beginPath();x.arc(px+60,py+80,28,0,7);x.fill();x.strokeStyle='#ffd700';x.stroke();
- x.font='50px serif';x.fillText(c.icon,px+34,py+99);
+ // 戏台小景:幕布+台板
+ x.fillStyle='rgba(120,10,40,.9)';x.fillRect(px+8,py+48,14,64);x.fillRect(px+98,py+48,14,64);
+ x.fillStyle='rgba(255,215,0,.85)';for(let i=0;i<5;i++){x.beginPath();x.arc(px+15+i*23,py+52,7,0,3.15);x.fill()}
+ x.fillStyle='rgba(90,58,24,.95)';x.fillRect(px+8,py+104,104,8);
+ if(c.type=='Role')operaFace(c,px+60,py+72);else operaProp(c,px+60,py+80);
  x.fillStyle='rgba(255,215,0,.9)';x.font='13px serif';x.fillText('✦',px+12,py+64);x.fillText('✦',px+98,py+64);
  x.font='11px serif';x.fillStyle='#333';x.fillText(c.desc,px+10,py+120);
  x.fillStyle='#2563eb';x.beginPath();x.arc(px+18,py+136,14,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=2;x.stroke();x.fillStyle='#fff';x.font='bold 16px serif';x.fillText(c.cost,px+13,py+142);
@@ -121,6 +213,15 @@ function drawStage(){T+=.03;let g=x.createLinearGradient(0,0,0,800);g.addColorSt
   x.fillStyle=i%2?'#e11d48':'#f59e0b';x.beginPath();x.ellipse(lx,ly,21,27,0,0,7);x.fill();x.strokeStyle='#ffd700';x.stroke();
   x.fillStyle='#fff';x.font='20px serif';x.font='16px serif';x.fillText('福',lx-8,ly+6);
   x.strokeStyle='#ffd700';x.beginPath();x.moveTo(lx,ly+27);x.lineTo(lx,ly+44);x.stroke()}
+ // 戏台台口:台柱+匾额+上下场门
+ [86,1154].forEach(px=>{let pg=x.createLinearGradient(px,44,px+40,44);pg.addColorStop(0,'#7f1d1d');pg.addColorStop(.5,'#dc2626');pg.addColorStop(1,'#7f1d1d');x.fillStyle=pg;x.fillRect(px,44,40,616);
+  x.strokeStyle='#ffd700';x.lineWidth=2;x.strokeRect(px+3,47,34,610);
+  x.fillStyle='#ffd700';x.font='bold 19px serif';(px<640?'出将':'入相').split('').forEach((ch,i)=>x.fillText(ch,px+10,150+i*28))});
+ x.fillStyle='#1c0714';x.strokeStyle='#ffd700';x.lineWidth=3;x.beginPath();x.roundRect(500,52,280,44,8);x.fill();x.stroke();
+ x.fillStyle='#ffd700';x.font='bold 28px serif';x.textAlign='center';x.fillText('光山花鼓戏院',640,84);x.textAlign='left';
+ // 锣鼓架(舞台两侧)
+ [170,1110].forEach((gx,i)=>{x.strokeStyle='#92400e';x.lineWidth=5;x.beginPath();x.moveTo(gx-34,640);x.lineTo(gx,520);x.lineTo(gx+34,640);x.moveTo(gx-38,545);x.lineTo(gx+38,545);x.stroke();
+  let gg=x.createRadialGradient(gx-8,575,4,gx,585,42);gg.addColorStop(0,'#fef3c7');gg.addColorStop(1,'#b45309');x.fillStyle=gg;x.beginPath();x.arc(gx,585,40,0,7);x.fill();x.strokeStyle='#7c2d12';x.lineWidth=2;x.stroke();x.beginPath();x.arc(gx,585,14,0,7);x.stroke()});
  // footlights
  for(let i=0;i<12;i++){let lx=90+i*100,rg=x.createRadialGradient(lx,782,2,lx,782,34);rg.addColorStop(0,'rgba(255,220,120,.8)');rg.addColorStop(1,'rgba(255,220,120,0)');x.fillStyle=rg;x.beginPath();x.arc(lx,782,34,0,7);x.fill()}}
 function drawAll(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85;if(shake<.4)shake=0}drawStage();
