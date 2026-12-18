@@ -164,31 +164,31 @@ const CARDS=[
 {name:'龙山湖月',en:'Dragon Lake Moon',cost:3,atk:0,hp:0,icon:'🌙',type:'Item',desc:'Draw 3',draw:3},
 ];
 const LYRICS={'花旦':'手提花篮去采花~','小生':'十年寒窗盼功名','老生':'须髯飘飘气自华','丑角':'插科打诨逗人笑','花鼓':'咚咚锵!花鼓敲起来','锣鼓经':'仓才仓才仓才令!','二胡':'弦声如诉夜未央','唱腔·慢板':'一字一腔情意长~','唱腔·快板':'快板连珠字字清!','水袖':'水袖轻扬舞蹁跹','净角':'铜锤花脸镇四方','大苏山茶':'大苏山上茶飘香','老旦':'白发慈母盼儿归','武生':'枪挑乾坤少年郎','彩旦':'彩旦登场笑满堂','司鼓':'司鼓一敲全场动','大锣':'大锣一响震山岗','唢呐':'唢呐高亢冲云霄','花鼓调':'花鼓调儿唱光山','夫妻观灯':'夫妻双双去观灯','净居寺银杏':'千年银杏护净居','龙山湖月':'龙山湖上月如钩'};
-let state='title',level=1,php=30,ehp=24,pshield=0,eshield=0,hover=-1,mana=3,maxMana=3,hand=[],ehand=[],board=[],eboard=[],deck=[],edeck=[],msg='',turn=1,score=0;
+let busy=false;let state='title',level=1,php=30,ehp=24,pshield=0,eshield=0,hover=-1,mana=3,maxMana=3,hand=[],ehand=[],board=[],eboard=[],deck=[],edeck=[],msg='',turn=1,score=0;
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function makeDeck(){let d=[];CARDS.forEach(c=>{d.push({...c});d.push({...c})});return shuffle(d)}
-function start(lv){level=lv;php=30;pshield=0;eshield=0;ehp=13+lv*5;maxMana=3;mana=3;turn=1;deck=makeDeck();edeck=makeDeck();hand=deck.splice(0,4);ehand=edeck.splice(0,4);board=[];eboard=[];state='play';startBGM();msg='Your turn — click a card, then End Turn';drum();turnBanner('第'+lv+'幕 · 开锣!')}
-function draw(n){for(let i=0;i<n&&deck.length;i++)hand.push(deck.pop())}
-function playCard(i){let c=hand[i];if(!c||c.cost>mana){msg='Not enough mana!';beep(160,.2,'square');return}
+function start(lv){busy=false;level=lv;php=30;pshield=0;eshield=0;ehp=11+lv*4;maxMana=4;mana=4;turn=1;deck=makeDeck();edeck=makeDeck();hand=deck.splice(0,5);ehand=edeck.splice(0,4);board=[];eboard=[];state='play';startBGM();msg='点手牌出牌，法力每轮+1，随从结束回合自动攻击';drum();turnBanner('第'+lv+'幕 · 开锣!')}
+function draw(n){for(let i=0;i<n&&deck.length&&hand.length<8;i++)hand.push(deck.pop())}
+function playCard(i){if(state!='play'||busy)return;let c=hand[i];if(c&&(c.atk||c.hp)&&board.length>=5){msg='舞台已满（5）';return}if(!c||c.cost>mana){msg='法力不足！';beep(160,.2,'square');return}
  mana-=c.cost;hand.splice(i,1);flyCard(c,handX(i,hand.length+1),585,460+board.length*130,c.atk||c.hp?425:265);skillFx(c.name+'!',c.type=='Aria'?'#c084fc':'#ffd700',LYRICS[c.name]||'');cardSfx(c);
  if(c.spell){let d=c.spell;let ab=Math.min(eshield,d);eshield-=ab;d-=ab;ehp-=d;msg=c.name+' deals '+c.spell+'!';beep(600,.2);burst(640,300,'#ff4757',36);floater('-'+c.spell,900,180,'#ff6b81');shake=8}
- if(c.buff){board.forEach(b=>b.atk+=c.buff);skillFx('全队 +'+c.buff+'攻!');drumPattern()} if(c.aoe){eboard.forEach(b=>b.curHp-=c.aoe);eboard=eboard.filter(b=>b.curHp>0);ehp-=1;gong(true);burst(640,340,'#ffa502',60);floater('群伤 -'+c.aoe,560,300,'#ffa502')} if(c.shield){pshield+=c.shield;floater('🛡+'+c.shield,200,680,'#74b9ff');burst(300,650,'#74b9ff',26)} if(c.heal){php=Math.min(30,php+c.heal);msg='Heal '+c.heal;beep(880,.3);burst(300,650,'#2ed573',30);floater('+'+c.heal,180,700,'#7bed9f')}
+ if(c.buff){board.forEach(b=>b.atk+=c.buff);skillFx('全队 +'+c.buff+'攻!');drumPattern()} if(c.aoe){eboard.forEach(b=>b.curHp-=c.aoe);eboard=eboard.filter(b=>b.curHp>0);{let d=1,ab=Math.min(eshield,d);eshield-=ab;ehp-=(d-ab)}gong(true);burst(640,340,'#ffa502',60);floater('群伤 -'+c.aoe,560,300,'#ffa502')} if(c.shield){pshield+=c.shield;floater('🛡+'+c.shield,200,680,'#74b9ff');burst(300,650,'#74b9ff',26)} if(c.heal){php=Math.min(30,php+c.heal);msg='Heal '+c.heal;beep(880,.3);burst(300,650,'#2ed573',30);floater('+'+c.heal,180,700,'#7bed9f')}
  if(c.draw)draw(c.draw);
  if(c.atk||c.hp){board.push({...c,curHp:c.hp});msg=c.name+' takes the stage!';burst(460+board.length*130,500,'#ffd700',24);floater(c.icon+' 登场!',460+board.length*130,420)}
  score+=c.cost*10;checkEnd()}
 function attack(){ // board attacks enemy board/hero
  if(board.length&&audio()){let t=AC.currentTime;banGu(t,.3,sfxBus);boHit(t+.08,.1,false,sfxBus)}
- board.forEach((c,i)=>{burst(460+i*130,340,'#ffa502',18);if(eboard.length){let t=eboard[0];t.curHp-=c.atk;msg=c.name+' hits '+t.name;floater('-'+c.atk,460,300,'#ff6b81');if(t.curHp<=0){burst(460,340,'#eccc68',40);eboard.shift()}}else{ehp-=c.atk;floater('-'+c.atk,900,180,'#ff6b81')}});shake=Math.max(shake,5);
+ board.forEach((c,i)=>{burst(460+i*130,340,'#ffa502',18);if(eboard.length){let t=eboard[0];t.curHp-=c.atk;msg=c.name+' hits '+t.name;floater('-'+c.atk,460,300,'#ff6b81');c.curHp-=t.atk;if(t.curHp<=0){burst(460,340,'#eccc68',40);eboard.shift()}}else{let d=c.atk,ab=Math.min(eshield,d);eshield-=ab;ehp-=(d-ab);floater('-'+c.atk,900,180,'#ff6b81')}});board=board.filter(c=>c.curHp>0);shake=Math.max(shake,5);
 }
-function enemyTurn(){let em=Math.min(8,1+turn);
+function enemyTurn(){let em=Math.min(7,1+turn);
  ehand.sort((a,b)=>((ehp<12&&b.heal?99:b.cost+(b.aoe?3:0)+(b.buff?2:0))-((ehp<12&&a.heal?99:a.cost+(a.aoe?3:0)+(a.buff?2:0)))));
- for(let i=ehand.length-1;i>=0;i--){let c=ehand[i];if(c.cost<=em){em-=c.cost;ehand.splice(i,1);
-  if(c.spell){let d=c.spell,ab=Math.min(pshield,d);pshield-=ab;php-=(d-ab);floater('-'+d,180,700,'#ff6b81')} if(c.heal)ehp+=c.heal; if(c.buff)eboard.forEach(b=>b.atk+=c.buff); if(c.aoe){board.forEach(b=>b.curHp-=c.aoe);board=board.filter(b=>b.curHp>0);php-=1;gong()} if(c.shield)eshield+=c.shield; if(c.draw&&edeck.length)ehand.push(edeck.pop());
-  if(c.atk||c.hp)eboard.push({...c,curHp:c.hp});}}
+ for(let i=0;i<ehand.length;){let c=ehand[i];if(c.cost<=em&&(!(c.atk||c.hp)||eboard.length<5)){em-=c.cost;ehand.splice(i,1);
+  if(c.spell){let d=c.spell,ab=Math.min(pshield,d);pshield-=ab;php-=(d-ab);floater('-'+d,180,700,'#ff6b81')} if(c.heal)ehp=Math.min(11+level*4,ehp+c.heal); if(c.buff)eboard.forEach(b=>b.atk+=c.buff); if(c.aoe){board.forEach(b=>b.curHp-=c.aoe);board=board.filter(b=>b.curHp>0);{let d=1,ab=Math.min(pshield,d);pshield-=ab;php-=(d-ab)}gong()} if(c.shield)eshield+=c.shield; if(c.draw&&edeck.length)ehand.push(edeck.pop());
+  if(c.atk||c.hp)eboard.push({...c,curHp:c.hp});}else i++}
  eboard.forEach(c=>{if(board.length){let t=board.reduce((m,b)=>b.curHp<m.curHp?b:m,board[0]);t.curHp-=c.atk;burst(520,500,'#ff6b81',14);if(t.curHp<=0)board.splice(board.indexOf(t),1)}else{let d=c.atk,ab=Math.min(pshield,d);pshield-=ab;php-=(d-ab)}});
  if(edeck.length)ehand.push(edeck.pop());
  turn++;maxMana=Math.min(10,maxMana+1);mana=maxMana;draw(1);msg='Your turn '+turn;turnBanner('你的回合 · 第'+turn+'轮');beep(440,.15);checkEnd()}
-function endTurn(){attack();if(checkEnd())return;setTimeout(enemyTurn,600);msg='Enemy troupe performs...'}
+function endTurn(){if(state!='play'||busy)return;busy=true;attack();if(checkEnd()){busy=false;return}msg='对手戏班登场…';setTimeout(()=>{enemyTurn();busy=false},600)}
 function checkEnd(){if(ehp<=0){state=level>=3?'win':'levelwin';score+=500;fanfare();skillFx(level>=3?'大轴压台!':'本幕告捷!');for(let i=0;i<5;i++)burst(250+i*200,300,['#ffd700','#ff6b81','#7bed9f'][i%3],40);return true}
  if(php<=0){state='lose';lament();return true}return false}
 function handX(i,n){let sp=Math.min(130,920/Math.max(n,1));return 640-(n-1)*sp/2-60+i*sp}
@@ -342,13 +342,13 @@ function drawAll(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Ma
  if(state=='title'){x.fillStyle='#ffd700';x.font='bold 72px serif';x.textAlign='center';x.fillText('光山花鼓戏',640,260);
   x.font='40px serif';x.fillText('Huagu Opera Duel',640,330);x.fillStyle='#fff';x.font='24px serif';
   x.fillText('Card battle of roles, drums & arias from Guangshan',640,400);
-  x.fillText('Click / SPACE to start · 3 stages · Beat the rival troupe!',640,450);x.font='19px serif';x.fillStyle='#ffd700';x.fillText('♪ 戏曲乐队 BGM:板鼓·花鼓·锣·钹·二胡·唢呐·笛子 · M 静音',640,482);x.fillStyle='#fff';x.textAlign='left';
+  x.fillText('点击/空格开始单人3幕 · 下方四人聚会 · 点牌出牌',640,450);x.font='19px serif';x.fillStyle='#ffd700';x.fillText('♪ 戏曲乐队 BGM:板鼓·花鼓·锣·钹·二胡·唢呐·笛子 · M 静音',640,482);x.fillStyle='#fff';x.textAlign='left';
   [0,3,4,10].forEach((ci,i)=>{x.save();x.translate(430+i*140,445);x.rotate((i-1.5)*.09);card(CARDS[ci],-60,0);x.restore()});fx();x.restore();return}
  x.fillStyle='rgba(0,0,0,.45)';rr(105,88,300,44,10);rr(880,88,300,44,10);rr(105,712,430,44,10);
  x.fillStyle='#fff';x.font='bold 24px serif';
  x.fillText('第'+level+'幕/3  分数 '+score,120,118);
  x.fillText('对手戏班 ❤ '+ehp+(eshield?' 🛡'+eshield:''),895,118);
- x.fillStyle='#e11d48';rr(895,124,260,7,4);x.fillStyle='#2ed573';rr(895,124,260*Math.max(0,ehp)/(13+level*5),7,4);
+ x.fillStyle='#e11d48';rr(895,124,260,7,4);x.fillStyle='#2ed573';rr(895,124,260*Math.max(0,ehp)/(11+level*4),7,4);
  x.fillStyle='#fff';x.fillText('你 ❤ '+php+(pshield?' 🛡'+pshield:'')+'  法力 '+'●'.repeat(mana)+'○'.repeat(maxMana-mana),120,742);
  x.fillStyle='#e11d48';rr(120,748,260,7,4);x.fillStyle='#2ed573';rr(120,748,260*Math.max(0,php)/30,7,4);
  x.font='20px serif';x.fillStyle='#ffd700';x.fillText(msg,400,775);
@@ -357,20 +357,20 @@ function drawAll(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Ma
  for(let i=0;i<5;i++){x.strokeStyle='rgba(255,215,0,.35)';x.setLineDash([6,6]);x.beginPath();x.roundRect(400+i*130,425,120,150,12);x.stroke();x.setLineDash([])}board.forEach((c,i)=>card(c,400+i*130,425+Math.sin(T*2+i+2)*3));
  hand.forEach((c,i)=>{let lift=i==hover?26:0,px=handX(i,hand.length);if(c.cost<=mana){x.save();x.shadowColor='#ffd700';x.shadowBlur=22;card(c,px,585-lift);x.restore()}else card(c,px,585-lift)});
  // end turn btn (drawn top right area above hand overlap fix: place right)
- x.fillStyle='#d4a017';rr(1120,500,140,60,12);x.fillStyle='#000';x.font='bold 20px serif';x.fillText('End Turn',1140,538);fx();
+ x.fillStyle='#d4a017';rr(1120,500,140,60,12);x.fillStyle='#000';x.font='bold 20px serif';x.fillText('结束回合',1140,538);fx();
  if(!(state=='win'||state=='lose'||state=='levelwin'))x.restore();
  if(state=='win'||state=='lose'||state=='levelwin'){x.fillStyle='rgba(0,0,0,.7)';x.fillRect(0,0,1280,800);x.fillStyle='#ffd700';x.font='bold 64px serif';x.textAlign='center';
   x.fillText(state=='win'?'🏆 Grand Finale Won!':state=='lose'?'Curtain Falls...':'Stage Clear!',640,360);
   x.fillStyle='#fff';x.font='28px serif';x.fillText('Score '+score+' · Click to continue',640,440);x.textAlign='left'}x.restore()}
 cv.onclick=e=>{let r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*1280/r.width,my=(e.clientY-r.top)*800/r.height;
- if(state=='title'){start(1);return}
+ if(state=='title'){if(my>612&&my<668&&mx>340&&mx<940)return;start(1);return}
  if(state=='levelwin'){start(level+1);return}
  if(state=='win'||state=='lose'){state='title';return}
  if(mx>1120&&my>500&&my<560){endTurn();return}
- hand.forEach((c,i)=>{let px=handX(i,hand.length);if(mx>px&&mx<px+120&&my>555&&my<735)playCard(i)})};
+ for(let i=hand.length-1;i>=0;i--){let px=handX(i,hand.length);if(mx>px&&mx<px+120&&my>555&&my<735){playCard(i);break}}};
 addEventListener('keydown',e=>{if(e.code=='Space'){if(state=='title')start(1);else if(state=='levelwin')start(level+1);else if(state=='win'||state=='lose')state='title'}
  if(e.key>='1'&&e.key<='9')playCard(+e.key-1); if(e.key=='Enter'&&state=='play')endTurn()});
-window.__game={get state(){return state},start,playCard,endTurn,get php(){return php},get ehp(){return ehp},get hand(){return hand},get level(){return level}};
+window.__game={get state(){return state},start,playCard,endTurn,get php(){return php},get ehp(){return ehp},get hand(){return hand},get level(){return level},get board(){return board},get eboard(){return eboard},get mana(){return mana}};
 setInterval(()=>drawAll(),50);drawAll();
 // ===== Four-player party mode =====
 let party=null,partyHuman=1;
@@ -378,21 +378,21 @@ function startParty(humans){partyHuman=humans;party={cur:0,round:1,msg:'',player
 function partyNext(){let p=party;do{p.cur=(p.cur+1)%4;if(p.cur==0)p.round++}while(!p.players[p.cur].alive);
  let pl=p.players[p.cur];pl.maxMana=Math.min(10,pl.maxMana+ (p.round>1?1:0));pl.mana=pl.maxMana;if(pl.deck.length)pl.hand.push(pl.deck.pop());
  p.msg=pl.name+(pl.human?' 出牌':' AI思考...');turnBanner(pl.name+' 的回合');if(!pl.human)setTimeout(partyAI,700)}
-function partyPlay(i){let p=party,pl=p.players[p.cur],c=pl.hand[i];if(!c||c.cost>pl.mana)return;
+function partyPlay(i){if(state!='party')return;let p=party,pl=p.players[p.cur],c=pl.hand[i];if(!c||c.cost>pl.mana)return;if((c.atk||c.hp)&&pl.board.length>=5)return;
  pl.mana-=c.cost;pl.hand.splice(i,1);flyCard(c,handX(i,pl.hand.length+1),470,60+p.cur*315,230);skillFx(c.name+'!',c.type=='Aria'?'#c084fc':'#ffd700',LYRICS[c.name]||'');cardSfx(c);
  let targets=p.players.filter((q,j)=>j!=p.cur&&q.alive),t=(pl.human||Math.random()<.5)?targets[Math.random()*targets.length|0]:targets.reduce((m,q)=>q.hp<m.hp?q:m,targets[0]);
  if(c.spell&&t){let d=c.spell,ab=Math.min(t.shield||0,d);t.shield=(t.shield||0)-ab;t.hp-=(d-ab);p.msg=pl.name+' '+c.name+' 打 '+t.name+' -'+c.spell;burst(640,300,'#ff4757',36);floater('-'+c.spell,600,280,'#ff6b81');shake=8}
- if(c.buff)pl.board.forEach(b=>b.atk+=c.buff);if(c.aoe){p.players.forEach((q,j)=>{if(j!=p.cur&&q.alive){q.board.forEach(b=>b.curHp-=c.aoe);q.board=q.board.filter(b=>b.curHp>0);q.hp-=1}});gong(true);burst(640,300,'#ffa502',60)}if(c.shield){pl.shield=(pl.shield||0)+c.shield;floater('🛡+'+c.shield,120+p.cur*315,200,'#74b9ff')}if(c.heal)pl.hp=Math.min(28,pl.hp+c.heal);
+ if(c.buff)pl.board.forEach(b=>b.atk+=c.buff);if(c.aoe){p.players.forEach((q,j)=>{if(j!=p.cur&&q.alive){q.board.forEach(b=>b.curHp-=c.aoe);q.board=q.board.filter(b=>b.curHp>0);{let d=1,ab=Math.min(q.shield||0,d);q.shield=(q.shield||0)-ab;q.hp-=(d-ab)}}});gong(true);burst(640,300,'#ffa502',60)}if(c.shield){pl.shield=(pl.shield||0)+c.shield;floater('🛡+'+c.shield,120+p.cur*315,200,'#74b9ff')}if(c.heal)pl.hp=Math.min(28,pl.hp+c.heal);
  if(c.draw)for(let k=0;k<c.draw&&pl.deck.length;k++)pl.hand.push(pl.deck.pop());
  if(c.atk||c.hp){pl.board.push({...c,curHp:c.hp});p.msg=pl.name+' 上场 '+c.name;burst(200+p.cur*315,260,'#ffd700',24);floater(c.icon+' 登场!',160+p.cur*315,200)}
  partyCheck()}
 function partyAttack(){let p=party,pl=p.players[p.cur];if(pl.board.length&&audio()){let t=AC.currentTime;banGu(t,.3,sfxBus);boHit(t+.08,.1,false,sfxBus)}
- pl.board.forEach(c=>{let ts=p.players.filter((q,j)=>j!=p.cur&&q.alive);if(!ts.length)return;let t=ts[0];
+ pl.board.forEach(c=>{let ts=p.players.filter((q,j)=>j!=p.cur&&q.alive);if(!ts.length)return;let t=ts.reduce((m,q)=>q.hp<m.hp?q:m,ts[0]);
   if(t.board.length){t.board[0].curHp-=c.atk;floater('-'+c.atk,120+party.players.indexOf(t)*315,250,'#ff6b81');if(t.board[0].curHp<=0)t.board.shift()}else{let d=c.atk,ab=Math.min(t.shield||0,d);t.shield=(t.shield||0)-ab;t.hp-=(d-ab);floater('-'+d,120+party.players.indexOf(t)*315,220,'#ff6b81')}});
  partyCheck()}
 function partyEnd(){partyAttack();if(state!='party')return;partyNext()}
 function partyAI(){if(state!='party')return;let pl=party.players[party.cur];
- pl.hand.sort((a,b)=>((pl.hp<10&&b.heal?99:b.cost)-(pl.hp<10&&a.heal?99:a.cost)));for(let i=pl.hand.length-1;i>=0;i--)if(pl.hand[i].cost<=pl.mana)partyPlay(i);
+ pl.hand.sort((a,b)=>((pl.hp<10&&b.heal?99:b.cost)-(pl.hp<10&&a.heal?99:a.cost)));for(let i=0;i<pl.hand.length&&state=='party';){let before=pl.hand.length;if(pl.hand[i].cost<=pl.mana)partyPlay(i);if(pl.hand.length>=before)i++}
  setTimeout(()=>{if(state=='party')partyEnd()},500)}
 function partyCheck(){party.players.forEach((pl,i)=>{if(pl.hp<=0&&pl.alive){pl.alive=false;skillFx(pl.name+' 出局!','#ff6b81');gong(true);burst(160+i*315,260,'#ff4757',70);floater('💀 淘汰',100+i*315,220,'#ff6b81');shake=14}});
  let alive=party.players.filter(pl=>pl.alive);
